@@ -41,14 +41,16 @@ for name,(verts,faces,colors) in B.items():
  groups[idx].objects.link(ob)
  if name.startswith(('District','Seam','Mass','City')):
     ob['规划组团']=['环湖总部带','现代服务业开放区','滨海中央活力区','国际创新协同区','文旅宜居区','行政生活区','前沿科技产业区','洋山特殊综合保税区（芦潮港区域）','综合产业区','新兴产业区','城镇','其他'][int(name[-2:])]
- if name.startswith('Icon') and name[-1].isdigit():ob['地标']=__import__('json').loads((R/'checks/model.json').read_text(encoding='utf8'))['site'][int(name[-1])][0]
+ if name.startswith('Icon') and name[-1].isdigit():ob['地标']=__import__('json').loads((R/'checks/model.json').read_text(encoding='utf8'))['site'][int(name[4:])][0]
 # Coordinates store km. Disable the viewport unit conversion during glTF transfer.
 scene.unit_settings.scale_length=1
 scene.unit_settings.system='NONE'
 bpy.ops.export_scene.gltf(filepath=str(R/'godot/art/lingang.glb'),export_format='GLB',export_yup=True,export_normals=True,export_tangents=False,export_texcoords=False,export_vertex_color='ACTIVE',export_materials='EXPORT',export_animations=False,export_extras=True,export_apply=True)
 scene.unit_settings.system='METRIC';scene.unit_settings.scale_length=1000
 groups[8].hide_viewport=True;groups[8].hide_render=True
-for name,pos,aim,size in [('湖城', (3,-10,11),(-.61,.23,0),9.4),('新城',(-8,-22,34),(-8.9,2.4,0),30.6)]:
+for name,pos,aim,size in [('湖城', (3,-10,11),(-.61,.23,0),9.4),('新城',(-8,-22,34),(-8.9,2.4,0),30.6),
+                      ('耀雪冰雪世界',(-4.35,1.94,.84),(-3.32,2.42,.06),.71),
+                      ('海昌海洋公园',(-3.75,.34,1.38),(-3.41,1.68,.03),1.22)]:
  cam=bpy.data.cameras.new(name);cam.type='ORTHO';cam.ortho_scale=size
  obj=bpy.data.objects.new(name,cam);groups[9].objects.link(obj)
  obj.location=pos;obj.rotation_euler=(Vector(aim)-Vector(pos)).to_track_quat('-Z','Y').to_euler()

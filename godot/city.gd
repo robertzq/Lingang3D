@@ -20,6 +20,8 @@ var night=0.
 var phase=Vector4.ZERO
 var orbital=true
 var shot=0
+var tour_id=-1
+var tour_focus=Vector3.ZERO
 var az=0.
 var tilt=0.
 var radius=0.
@@ -87,7 +89,23 @@ func setup(parent,sea):
     frame(0)
     tick(0.)
 
+func tour(idx):
+    var d=host.Places.DATA[idx]
+    var view=host.Places.VIEWS[idx]
+    tour_id=idx
+    shot=-1
+    zoom=1.
+    orbital=true
+    az=deg_to_rad(view[0])
+    tilt=deg_to_rad(view[1]-6.)
+    radius=(.57 if idx==33 else d[3])*(.98 if idx in [80,81] else .85)
+    tour_focus=Vector3(d[1]+view[3],view[2],-d[2]-view[4])
+    dirty=true
+    place()
+    host.refresh()
+
 func frame(index):
+    tour_id=-1
     shot=posmod(index,SHOTS.size())
     az=deg_to_rad(SHOTS[shot][3])
     tilt=deg_to_rad(SHOTS[shot][4])
@@ -115,7 +133,9 @@ func place():
     sun.directional_shadow_max_distance=9.
     var cfg=SHOTS[shot]
     var focus=Vector3(cfg[0],cfg[5],cfg[1])
-    if shot==4:
+    if tour_id>=0:
+        focus=tour_focus
+    elif shot==4:
         focus=boats._hulls[1].get_instance_transform(0).origin+Vector3(0,.04,0)
     elif shot==2:
         focus=metro.heads.get_instance_transform(train_id).origin.lerp(metro.tails.get_instance_transform(train_id).origin,.5)
@@ -125,6 +145,13 @@ func place():
     camera.fov=clampf(43.+(ratio-1.)*22.,39.,81.)
     if shot==0:
         offset*=1.+(ratio-1.)*.26
+    if tour_id>=0:
+        var aspect=host.screen.aspect()
+        var lens=tan(deg_to_rad(camera.fov*.5))
+        offset*=maxf(1.,.57/(maxf(.28,aspect)*lens))
+        # Leave room below the subject for the time controls.
+        focus.y-=offset.length()*lens*(.24 if aspect>1.7 else .15)
+        camera.near=.004
     camera.position=focus+offset
     camera.look_at(focus,Vector3.UP)
     dome.position=camera.position

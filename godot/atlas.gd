@@ -71,6 +71,8 @@ func _ready():
         var paint=ShaderMaterial.new()
         paint.shader=PAINT
         paint.set_shader_parameter("category",cat)
+        if name_str in ["Icon8","Icon9"]:
+            paint.set_shader_parameter("attraction",true)
         n.material_override=paint
         if cat!=1 and name_str not in ["Grove","Sail","Port_11","Bridge"]:
             n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -96,8 +98,27 @@ func _ready():
     resize_view()
     refresh()
     aim()
+    if OS.has_feature("web"):
+        var slug=JavaScriptBridge.eval("new URL(location.href).searchParams.get('place') || ''",true)
+        var target=Places.SLUGS.find_key(slug.trim_suffix("-dusk"))
+        if target!=null:
+            act("weekend")
+            if target>=0:visit(target)
+            snap_now()
+            if target>=0 and slug.ends_with("-dusk"):act("dusk")
+
+var shared_place=""
+func update_link():
+    if not OS.has_feature("web"):return
+    var slug=Places.SLUGS.get(selected,"") if mode==6 and not city.orbital else ""
+    if city.tour_id>=0:slug=Places.SLUGS[city.tour_id]+"-dusk"
+    if shared_place==slug:return
+    shared_place=slug
+    # Only fixed slug constants enter this expression. Keep unrelated query parameters.
+    JavaScriptBridge.eval("(()=>{const u=new URL(location.href);const v='%s';if(v)u.searchParams.set('place',v);else u.searchParams.delete('place');history.replaceState(history.state,'',u.href)})()"%slug,true)
 
 func refresh():
+    update_link()
     for p in items:
         var tag=p[1]
         p[0].visible=true
@@ -184,10 +205,42 @@ func snap_now():
     aim()
     hud.queue_redraw()
 
+# Frame the subject in the visible area between the cards and compass. Zoom
+# scales with available space, including portrait phones and landscape phones.
+func frame_weekend(idx):
+    var overview=idx<0
+    var target=Vector2(-1.95,.80)
+    var width=4.72
+    var height=4.57 if overhead else 3.93
+    var z=0.
+    spin_goal=0.
+    tilt_goal=deg_to_rad(89.92 if overhead else 54.)
+    if not overview:
+        var d=Places.DATA[idx]
+        var shot=Places.VIEWS[idx]
+        target=Vector2(d[1]+shot[3],d[2]+shot[4])
+        width=.57 if idx==33 else d[3]
+        height=width*(.93 if overhead else .64)
+        spin_goal=deg_to_rad(0. if overhead else shot[0])
+        tilt_goal=deg_to_rad(89.92 if overhead else shot[1])
+        z=shot[2]
+    var side_card=not handheld or view.y<510.
+    var left=312. if side_card and not (overview and folded) else 0.
+    var right=69. if side_card else 0.
+    var top=86. if not handheld else 118.
+    var bottom=74. if not handheld else (44. if overview or side_card else 230.)
+    var region=Vector2(maxf(view.x-left-right,220.),maxf(view.y-top-bottom,170.))
+    scale_goal=maxf(width/region.x,height/region.y)*view.y
+    var bias=Vector2((right-left)*.5,(bottom-top)*.5)
+    bias.y-=z*cos(tilt_goal)*view.y/scale_goal
+    goal=target+world_delta(bias*unit,scale_goal,spin_goal,tilt_goal)
+
 func home():
     selected=-1
     var aspect=screen.aspect()
-    if mode==5 and group<2 and not far_view:
+    if mode==6:
+        frame_weekend(-1)
+    elif mode==5 and group<2 and not far_view:
         spin_goal=0.
         tilt_goal=deg_to_rad(89.92 if overhead else 57.)
         goal=Vector2(-3.9 if not handheld else -3.16,-1.) if group==0 else Vector2(-1.67 if not handheld else -.84,.42)
@@ -218,7 +271,9 @@ func visit(idx):
     if not idx in Places.ids(mode,far_view,group):return
     selected=idx
     var entry=Places.DATA[idx]
-    if idx==10:
+    if mode==6:
+        frame_weekend(idx)
+    elif idx==10:
         home()
         selected=idx
     else:
@@ -247,8 +302,10 @@ func visit(idx):
     hud.queue_redraw()
 
 func show_map():
-    saved_flow=city.flowing
-    saved_hour=city.time
+    if city.tour_id<0:
+        saved_flow=city.flowing
+        saved_hour=city.time
+    city.tour_id=-1
     city.flowing=false
     city.daylight(12.)
     city.orbital=false
@@ -263,10 +320,26 @@ func show_map():
     snap_now()
 
 func act(key):
-    if key=="map":show_map()
-    elif key=="parks" or key=="schools":
+    if key=="dusk" and selected in Places.WEEKEND:
+        var idx=selected
+        selected=-1
+        city.daylight(17.63)
+        city.flowing=false
+        city.tour(idx)
+    elif key=="tourback":
+        var idx=city.tour_id
         show_map()
-        act("mode4" if key=="parks" else "mode5")
+        act("mode6")
+        visit(idx)
+        snap_now()
+    elif key in ["tourprev","tournext"]:
+        var i=Places.WEEKEND.find(city.tour_id)
+        var step=1 if key=="tournext" else -1
+        city.tour(Places.WEEKEND[posmod(i+step,Places.WEEKEND.size())])
+    elif key=="map":show_map()
+    elif key in ["parks","schools","weekend"]:
+        show_map()
+        act({"parks":"mode4","schools":"mode5","weekend":"mode6"}[key])
     elif key=="clockmap":
         city.daylight(12. if city.time>18. else 20.)
     elif key.begins_with("group"):
@@ -275,12 +348,13 @@ func act(key):
         if handheld:folded=true
         home()
     elif key.begins_with("shot"):
-        if not city.orbital:
+        if not city.orbital or city.tour_id>=0:
             city.daylight(saved_hour)
             city.flowing=saved_flow
         minimal=false
         selected=-1
         city.frame(int(key.substr(4)))
+        update_link()
     elif key.begins_with("hour"):
         city.daylight(float(key.substr(4)))
         city.flowing=false
@@ -294,7 +368,8 @@ func act(key):
         mode=int(key.substr(4))
         group=0
         if mode==4:far_view=true
-        elif mode==5 or old>=4:far_view=false
+        elif mode>=5 or old>=4:far_view=false
+        if mode==6:pins=true
         if handheld:folded=true
         home()
     else:
@@ -310,15 +385,18 @@ func act(key):
                 overhead=!overhead
                 tilt_goal=deg_to_rad(89.92 if overhead else 51.5)
                 if overhead:spin_goal=0.
-                if selected<0 and goal.distance_to(center)<.01 and span>7.2:home()
+                if mode==6:frame_weekend(selected)
+                elif selected<0 and goal.distance_to(center)<.01 and span>7.2:home()
             "north":spin_goal=0.
             "pins":pins=!pins
             "fill":fill=!fill;refresh()
             "fold":
                 if selected>=0:
-                    home()
                     folded=false
-                else:folded=!folded
+                    home()
+                else:
+                    folded=!folded
+                    if mode==6:frame_weekend(-1)
             "exit":home()
             "next","prev":
                 var a=Places.ids(mode,far_view,group)
@@ -351,7 +429,7 @@ func zoom_at(factor,at):
         city.zoom=clampf(city.zoom*factor,.50,2.6)
         city.place()
         return
-    var amount=clampf(scale_goal*factor,.34,maxf(34.,33./screen.aspect()))
+    var amount=clampf(scale_goal*factor,.16 if mode==6 else .34,maxf(34.,33./screen.aspect()))
     goal+=world_delta(at-screen*.5,scale_goal-amount,spin_goal,tilt_goal)
     scale_goal=amount
     limit_center()
@@ -417,6 +495,14 @@ func pick_model(pos):
                     if idx<6 and far_view:visit(12)
                     elif idx<6 or far_view:visit(idx)
                     return
+    elif mode==6:
+        # The two park hotels are nested in the larger attractions.
+        for idx in [82,85,83,84,33,80,81]:
+            var d=Places.DATA[idx]
+            var radius={80:.273,81:.423,33:.155}.get(idx,.088)
+            if pt.distance_to(Vector2(d[1],d[2]))<radius:
+                visit(idx)
+                return
     elif mode>=4:
         var shapes=Places.Schools.SHAPES if mode==5 else Places.Parks.SHAPES
         for idx in Places.ids(mode,far_view,group):
@@ -441,11 +527,12 @@ func _input(e):
             return
         if city.orbital:
             match e.keycode:
-                KEY_TAB,KEY_M:act("map")
+                KEY_TAB,KEY_M:act("tourback" if city.tour_id>=0 else "map")
+                KEY_7:act("weekend")
                 KEY_ESCAPE,KEY_H:act("minimal")
                 KEY_SPACE:act("clock")
-                KEY_LEFT,KEY_Q:act("shot"+str(city.shot-1))
-                KEY_RIGHT,KEY_E:act("shot"+str(city.shot+1))
+                KEY_LEFT,KEY_Q:act("tourprev" if city.tour_id>=0 else "shot"+str(city.shot-1))
+                KEY_RIGHT,KEY_E:act("tournext" if city.tour_id>=0 else "shot"+str(city.shot+1))
                 KEY_UP,KEY_EQUAL,KEY_PLUS:act("plus")
                 KEY_DOWN,KEY_MINUS:act("minus")
                 KEY_1,KEY_2,KEY_3,KEY_4,KEY_5:act("shot"+str(e.keycode-KEY_1))
@@ -461,7 +548,7 @@ func _input(e):
             KEY_RIGHT,KEY_E:spin_goal+=.27
             KEY_UP,KEY_EQUAL,KEY_PLUS:act("plus")
             KEY_DOWN,KEY_MINUS:act("minus")
-            KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6:act("mode"+str(e.keycode-KEY_1))
+            KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7:act("mode"+str(e.keycode-KEY_1))
     if e is InputEventScreenTouch:
         prev_touch=Time.get_ticks_msec()
         if e.pressed:

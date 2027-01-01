@@ -1,4 +1,4 @@
-"""Hand-built model-scale silhouettes of eight Lingang landmarks.
+"""Hand-built model-scale silhouettes of Lingang landmarks.
 
 SITES uses kilometres east and north of the Dishui Lake sculpture. Local
 dimensions below are in metres. The city-wide vertical exaggeration is applied
@@ -353,9 +353,22 @@ def _west_island(m):
                [(0,1,2),(0,2,3)] if s>0 else [(0,2,1),(0,3,2)])
 
 
+# The two parks have long, irregular sites. Use their real extents for
+# clearing infill, and let each model supply its own paving and landscaping.
+import leisure_snow as snow
+import leisure_ocean as ocean
+import leisure_hotels as hotels
+
+ROUND_SITES = SITES[:]
+SITES.extend([snow.SITE, ocean.SITE, *hotels.SITES])
+CLEAR_POLYS = [snow.CLEAR, ocean.CLEAR, *hotels.CLEARS]
+
+
 def build(emit):
     """Emit one indexed mesh per landmark and colour in scene coordinates."""
-    makers = (_astronomy, _maritime, _drop, _hotel, _fish, _glory, _forum, _west_island)
+    makers = (_astronomy, _maritime, _drop, _hotel, _fish, _glory, _forum, _west_island,
+              snow.build, ocean.build, *hotels.BUILDERS)
+    assert len(SITES) == len(makers)
     for site, make in zip(SITES, makers):
         model = _Model()
         make(model)

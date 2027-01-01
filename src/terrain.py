@@ -11,12 +11,8 @@ R=Path(__file__).resolve().parents[1]
 random.seed(620)
 rand=random.uniform
 pick=random.choice
-try:
- import landmarks
- sites=landmarks.SITES
-except ImportError:
- sites=[('a',-1.41,1.65,.157),('b',-1.99,-.16,.156),('c',0,0,.033),('d',-.35,-.81,.152),('e',3.106,-1.63,.066),('f',0,1.596,.165),('g',-1.64,-1.85,.185),('h',-1.05,0,.138)]
- landmarks=None
+import landmarks
+sites=landmarks.SITES
 def polys(g):
  if g.is_empty: return
  if g.geom_type=='Polygon':
@@ -179,7 +175,8 @@ print('ground mesh',sum(len(v[1]) for v in B.values()),flush=True)
 
 
 # White model volumes. Preserve mapped outlines, interpolate unrecorded massing only in urban blocks.
-clear=union([circle(x,y,r,12) for nm,x,y,r in sites])
+clear=union([circle(x,y,r,12) for nm,x,y,r in landmarks.ROUND_SITES]+
+            [Polygon(ring).buffer(.002,quad_segs=2) for ring in landmarks.CLEAR_POLYS if ring])
 s.prepare(clear)
 def rect(x,y,w,d,a):
  u=cos(a)*w*.5; v=sin(a)*w*.5
@@ -283,15 +280,15 @@ for i in range(450):
  if code(x,y)==11 and hypot(x,y)>5.3:
     for j in range(3):tree(x+rand(-.07,.07),y+rand(-.07,.07),rand(.025,.056))
 print('trees',trees,flush=True)
-for j,(nm,x,y,r) in enumerate(sites):
+for j,(nm,x,y,r) in enumerate(landmarks.ROUND_SITES):
  if j!=2:
     deck=circle(x,y,r*.91,16)
     if j in [3,7]:
         plate('Islands',deck,-.0008,'#9bcb98')
         side('Islands',deck,-.011,-.0008,'#83a59a')
     else:plate('CivicPlaza',deck,-.0001,'#f3e8cf')
-if landmarks:
- landmarks.build(lambda k,c,v,f:emit('Icon'+str([a[0] for a in sites].index(k)) if k in [a[0] for a in sites] else 'Icons',c,v,f))
+icon_names={entry[0]:'Icon'+str(i) for i,entry in enumerate(sites)}
+landmarks.build(lambda k,c,v,f:emit(icon_names[k],c,v,f))
 # Physical road lamps on the lakefront and bridge. One buffer of luminous anchors.
 lamps=[]; lampmask=set()
 def bulb(x,y,z,kind):

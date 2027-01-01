@@ -5,6 +5,7 @@ uniform int style=0;
 uniform int category=0;
 uniform float emphasis=0.;
 uniform bool landmark=false;
+uniform bool attraction=false;
 varying vec3 xyz;
 void vertex(){xyz=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;}
 void fragment(){
@@ -31,7 +32,8 @@ void fragment(){
         vec3 pane=mix(vec3(.35,.51,.635),vec3(.19,.29,.429),night);
         float strip=1.-smoothstep(.0,.10,abs(fract(tile.y)-.5)-.29);
         
-        if(cinematic){
+        vec3 paint=col;
+        if(cinematic && !attraction){
             col=mix(col,vec3(.45,.566,.66),wall*.39);
             col=mix(col,pane,wall*strip*.30+window*.27);
             col=mix(col,vec3(.377,.415,.5),.21*top);
@@ -39,13 +41,27 @@ void fragment(){
             emit+=vec3(1.,.501,.215)*(glint*.4+max(0.,dot(normal,solar))*.095)*phase.y;
         }
         float fade=mix(window*lit,wall*(.074+seed*.10),far);
-        emit+=lamp*night*fade*(cinematic?1.01:.67);
-        if(landmark){
+        if(attraction){
+            // Cold light on faceted glass, warm trim on the rides and roof mosaic.
+            // Avoid projecting the residential window pattern on roofs and mountains.
+            float blue=smoothstep(.07,.32,paint.b-paint.r);
+            float warm=smoothstep(.62,.93,paint.r)*smoothstep(.16,.49,paint.r-paint.b);
+            float pearl=smoothstep(.72,.94,min(paint.g,paint.b));
+            float height=smoothstep(.003,.018,xyz.y);
+            vec3 ice=vec3(.28,.72,1.)*(.13+.34*blue+.12*pearl);
+            vec3 trim=vec3(1.,.35,.078)*warm*.84;
+            vec3 glow=mix(ice,paint*.55+trim,warm);
+            emit+=night*height*(glow+paint*.19+lamp*fade*.12);
+            emit+=paint*phase.y*height*.19;
+        }else{
+            emit+=lamp*night*fade*(cinematic?1.01:.67);
+        }
+        if(landmark && !attraction){
             emit+=vec3(.97,.589,.296)*night*(.12+.11*top);
             emit+=vec3(.65,.76,1.)*night*.12*(1.-top);
         }
         if(!cinematic){
-            col=mix(col,vec3(.94,.96,.95),style==0?0.0:.45);
+            if(style!=0 && !(style==6 && landmark))col=mix(col,vec3(.94,.96,.95),.45);
             if(style==1 || style==2)col=mix(col,vec3(.90,.91,.88),.43);
         }
     }

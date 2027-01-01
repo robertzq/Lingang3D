@@ -146,17 +146,18 @@ func draw_heading():
     tool(area(x+132,y+78,(width-30)/2.,31),"wide","新城全景",host.far_view and host.mode<4)
 
 func layers():
-    var bw=minf(99.,(w-330.)/6.) if not phone else min((w-inset*2-10)/6.,97.)
+    var count=7
+    var bw=minf(99.,(w-330.)/count) if not phone else min((w-inset*2-10)/count,97.)
     var height=37 if not phone else 32
-    var x=w-inset-bw*6-10 if not phone else (w-bw*6-10)*.5
+    var x=w-inset-bw*count-10 if not phone else (w-bw*count-10)*.5
     var y=inset if not phone else inset+57
-    var r=area(x,y,bw*6+10,height+10)
+    var r=area(x,y,bw*count+10,height+10)
     panel(r,13);mark("blank",r)
-    for i in range(6):
-        var s=["功能分区","交通骨架","蓝绿空间","城市地标","产业园","学校"][i]
-        if phone:s=["分区","交通","蓝绿","地标","产业园","学校"][i]
+    for i in range(count):
+        var s=["功能分区","交通骨架","蓝绿空间","城市地标","产业园","学校","游玩住宿"][i]
+        if phone:s=["分区","交通","蓝绿","地标","产业园","学校","游玩"][i]
         tool(area(x+5+bw*i,y+5,bw,height),"mode"+str(i),s,host.mode==i,not phone and i<4 and bw>89,14 if not phone else 12)
-    if host.mode>=4 and host.selected<0:
+    if host.mode in [4,5] and host.selected<0:
         var opts=["园区组团","企业厂区"] if host.mode==4 else ["高校","湖区中小学","周边学校"]
         var tw=82 if not phone else 73
         var wide=tw*opts.size()+8
@@ -174,7 +175,7 @@ func layers():
 
 func list_panel():
     var x=inset;var y=inset+(111 if phone else 136)
-    if phone and w<=640 and host.mode>=4 and h>590:y+=42
+    if phone and w<=640 and host.mode in [4,5] and h>590:y+=42
     var wide=host.far_view
     var ids=Places.ids(host.mode,wide,host.group)
     if host.folded:
@@ -182,8 +183,8 @@ func list_panel():
             var r=area(x,y,99,38)
             panel(r,11);tool(r,"fold","目录",false,true,14)
         return
-    var section=["一核一带四区" if wide else "一环五片","主要交通走廊","河湖与绿地","城市地标","产业园与企业","学校与校区"][host.mode]
-    var sub=["南汇新城规划结构" if wide else "滴水湖核心片区规划","轨道与城市干道","从湖心到海岸","点选进入近景","园区示意点" if host.group==0 else "企业厂区轮廓","校园轮廓 · 不代表学区"][host.mode]
+    var section=["一核一带四区" if wide else "一环五片","主要交通走廊","河湖与绿地","城市地标","产业园与企业","学校与校区","游玩与住宿"][host.mode]
+    var sub=["南汇新城规划结构" if wide else "滴水湖核心片区规划","轨道与城市干道","从湖心到海岸","点选进入近景","园区示意点" if host.group==0 else "企业厂区轮廓","校园轮廓 · 不代表学区","两座乐园  ·  五家酒店"][host.mode]
     var ht=min(39.,(h-y-201.)/ids.size())
     if phone:ht=min(38.,(h-y-154.)/ids.size())
     if ht<23.:
@@ -212,7 +213,7 @@ func list_panel():
         if host.mode==1:
             ln(p-Vector2(8,0),p+Vector2(8,0),Color(d[4]),3.)
             dot(p,3.5,Color(d[4]));dot(p,1.55,BASE)
-        else:fillrect(area(p.x-6,p.y-6,12,12),Color(d[4]),4)
+        else:fillrect(area(p.x-6,p.y-6,12,12),Color("d78244") if host.mode==6 and idx==33 else Color(d[4]),4)
         txt(p.x+17,p.y,d[0],13 if two else 15,SEA if active else INK,active)
         if not two:chevron(Vector2(rr.end.x-15,p.y),1,LIGHT if hover!=key else SEA)
     var cy=y+ph-27
@@ -236,7 +237,7 @@ func details():
         if h<510.:x=inset;y=117;width=273;ph=190
     var r=area(x,y,width,ph)
     panel(r);mark("blank",r)
-    fillrect(area(x+18,y+19,5,21),Color(d[4]),2)
+    fillrect(area(x+18,y+19,5,21),Color("d78244") if host.mode==6 and host.selected==33 else Color(d[4]),2)
     txt(x+32,y+29,d[0],18 if len(d[0])>8 else 20,INK,true)
     tool(area(x+width-44,y+11,34,34),"exit")
     var lines=linewrap(x+19,y+65,d[5],size,width-38,leading,INK)
@@ -244,7 +245,9 @@ func details():
     if lines*leading+62<ph-47:ln(Vector2(x+17,bottom-24),Vector2(x+width-17,bottom-24),LINE,1)
     var ids=Places.ids(host.mode,host.far_view,host.group)
     var index=ids.find(host.selected)
-    txt(x+20,bottom,"%02d  /  %02d"%[index+1,ids.size()],13,SEA,true)
+    if host.mode==6:
+        tool(area(x+12,bottom-17,77,34),"dusk","傍晚漫游",true,false,13)
+    else:txt(x+20,bottom,"%02d  /  %02d"%[index+1,ids.size()],13,SEA,true)
     tool(area(x+width-94,bottom-17,34,34),"prev")
     tool(area(x+width-50,bottom-17,34,34),"next")
     tool(area(x+width-180,bottom-17,83,34),"exit","返回总览",false,false,13)
@@ -356,6 +359,8 @@ func annotations():
         if not Rect2(-2,0,w+4,h).has_point(p):continue
         var size=14 if not phone else 11
         var label=d[0]
+        if host.mode==6 and phone:
+            label={80:"耀雪冰雪世界",81:"海昌海洋公园",82:"皇冠假日",85:"海昌度假酒店",84:"临港凯悦",83:"滴水湖假日",33:"南岛洲际"}[idx]
         if idx==7 and phone:label="芦潮港保税区"
         if phone and idx==13:label="轨交 16 号线"
         if phone and idx==14:label="S2 · 东海大桥"
@@ -394,6 +399,11 @@ func annotations():
                 offset=[Vector2(-39,-57),Vector2(68,-55),Vector2(75,37),Vector2(-46,57),Vector2(11,94)][idx-46]
             if w<=640 and idx>=72 and idx<=77:
                 offset=[Vector2(17,44),Vector2(-56,-58),Vector2(-6,-35),Vector2(-66,-34),Vector2(42,45),Vector2(4,59)][idx-72]
+        if host.mode==6:
+            offset={80:Vector2(93,-11),81:Vector2(86,28),82:Vector2(-41,-49),
+                85:Vector2(105,-25),83:Vector2(-38,48),84:Vector2(5,-57),33:Vector2(-34,45)}[idx]
+            if phone:offset={80:Vector2(64,-15),81:Vector2(52,29),82:Vector2(-22,-47),
+                85:Vector2(93,-7),83:Vector2(-25,46),84:Vector2(-25,-58),33:Vector2(-30,36)}[idx]
         var chosen=Rect2()
         for delta in [Vector2.ZERO,Vector2(0,-34),Vector2(0,40),Vector2(-42,-30),Vector2(44,40),Vector2(-50,51),Vector2(56,-66),Vector2(-12,89)]:
             var a=p+offset+delta
@@ -401,7 +411,7 @@ func annotations():
             var y=clampf(a.y-ht*.5,119 if phone else 82,h-ht-59)
             var rr=area(x,y,width,ht)
             if rr.get_center().distance_to(p)>138:continue
-            if host.mode>=4:
+            if host.mode in [4,5]:
                 if phone and w<=640 and rr.position.y<164 and rr.end.x>w*.5-139 and rr.position.x<w*.5+102:continue
                 if not phone and rr.position.y<120 and rr.end.x>w-365:continue
             if not phone and rr.position.x<inset+273 and rr.position.y<(180 if host.folded else 173+139+39*arr.size()):continue
@@ -414,7 +424,7 @@ func annotations():
         used.append(chosen);mark(key,chosen)
         var mid=chosen.get_center()
         var active=(key==hover or idx==selected)
-        var color=Color(d[4])
+        var color=Color("d78244") if host.mode==6 and idx==33 else Color(d[4])
         var leader=mid.lerp(p,.005)
         ln(p,leader,Color("fffef8f2"),3.1)
         ln(p,leader,INK,1.15)
@@ -449,7 +459,7 @@ func modal():
         var a=area(x+15,yy+step*i,width-30,step-1)
         if hover==key:fillrect(a,SOFT,7)
         mark(key,a)
-        txt(x+22,a.get_center().y,["滴水湖核心片区单元规划（2022—2035年）","南汇新城“十四五”规划建设行动方案","© OpenStreetMap contributors  ·  ODbL","Copernicus Sentinel-2  ·  2026.11.30","产业园、学校与模型资料"][i],12 if phone else 14,SEA,true)
+        txt(x+22,a.get_center().y,["滴水湖核心片区单元规划（2022—2035年）","南汇新城“十四五”规划建设行动方案","© OpenStreetMap contributors  ·  ODbL","Copernicus Sentinel-2  ·  2026.11.30","园区、学校与游玩住宿资料"][i],12 if phone else 14,SEA,true)
         chevron(Vector2(r.end.x-30,a.get_center().y),1,SEA)
 
 func _draw():
@@ -460,7 +470,7 @@ func _draw():
     if host.city.orbital:
         theater()
         return
-    if host.mode>=4:footprints()
+    if host.mode in [4,5]:footprints()
     annotations()
     draw_heading()
     layers()
@@ -512,12 +522,14 @@ func theater():
     else:
         fillrect(area(pad,pad,65,38),NIGHTBAR,12)
         txt(pad+32,pad+18,"临港",17,IVORY,true,1)
-    var menu_w=64 if phone else 90
+    var menu_w=minf(64.,(w-147.)/4.) if phone else 90.
     var right=w-pad-46.
-    var menu=area(right-3*menu_w-6,pad,3*menu_w+6,39)
+    var menu=area(right-4*menu_w-6,pad,4*menu_w+6,39)
     panel(menu,11,NIGHTBAR,7)
-    for j in range(3):
-        choice(area(menu.position.x+3+j*menu_w,pad+3,menu_w,33),["parks","schools","map"][j],["产业园","学校","规划沙盘"][j],false,12 if phone else 14)
+    for j in range(4):
+        var titles=["游玩住宿","产业园","学校","规划沙盘"]
+        if menu_w<54:titles=["游玩","产业园","学校","沙盘"]
+        choice(area(menu.position.x+3+j*menu_w,pad+3,menu_w,33),["weekend","parks","schools","map"][j],titles[j],false,12 if phone else 14)
     var mw=minf(720,w-2*pad)
     var shortbar=mw<600.
     var hh=137 if shortbar else 103
@@ -526,12 +538,20 @@ func theater():
     var r=area(start,y,mw,hh)
     panel(r,16,NIGHTBAR,12)
     mark("blank",r)
-    var cam_width=(mw-14)/5.
-    for j in range(5):
-        var name_str=city.TITLES[j]
-        if shortbar:name_str=["滴水湖","环湖车流","16 号线","东海大桥","货轮"][j]
-        elif j==1:name_str="环湖车流"
-        choice(area(start+7+j*cam_width,y+7,cam_width-1,35),"shot"+str(j),name_str,city.shot==j,12 if shortbar else 15)
+    if city.tour_id>=0:
+        var step_w=52 if shortbar else 80
+        var back_w=51 if shortbar else 91
+        choice(area(start+7,y+7,back_w,35),"tourback","地图" if shortbar else "返回地图",true,13)
+        choice(area(start+mw-7-step_w*2,y+7,step_w,35),"tourprev","上一站",false,13)
+        choice(area(start+mw-7-step_w,y+7,step_w,35),"tournext","下一站",false,13)
+        txt(cx+(back_w-2*step_w)*.5,y+24,DATA[city.tour_id][0],13 if shortbar else 16,IVORY,true,1)
+    else:
+        var cam_width=(mw-14)/5.
+        for j in range(5):
+            var name_str=city.TITLES[j]
+            if shortbar:name_str=["滴水湖","环湖车流","16 号线","东海大桥","货轮"][j]
+            elif j==1:name_str="环湖车流"
+            choice(area(start+7+j*cam_width,y+7,cam_width-1,35),"shot"+str(j),name_str,city.shot==j,12 if shortbar else 15)
     ln(Vector2(start+13,y+50),Vector2(start+mw-13,y+50),Color("ffffff25"),1.)
     var cy=y+76
     var play=Vector2(start+28,cy)
