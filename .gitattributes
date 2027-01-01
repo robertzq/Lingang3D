@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.blend binary
+*.glb binary
+*.res binary
+*.dat binary
+*.png binary
+*.ogg binary
+*.ttf binary

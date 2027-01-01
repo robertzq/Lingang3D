@@ -1,0 +1,31 @@
+# Godot editor and imports
+.godot/
+.import/
+export_credentials.cfg
+*.tmp
+*.log
+*.translation
+# Local source caches, Blender backups and private build tools
+*.blend[0-9]*
+*.blend@
+*.pickle
+*.pbf
+*.jsonl
+__pycache__/
+*.pyc
+.venv/
+.env*
+*.pem
+*.key
+*.pfx
+Thumbs.db
+.DS_Store
+/versions/
+/data/*
+!/data/Godot-license.txt
+!/data/OFL.txt
+/checks/*
+!/checks/pack_people.gd
+/src/publish.py
+/web/*
+!/web/licenses.html

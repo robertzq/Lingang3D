@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#f5f7ed">
+  <link rel="license" href="licenses.html"><title>$GODOT_PROJECT_NAME</title>
+  <style>
+    * { box-sizing:border-box }
+    html, body, #canvas, #loading {
+      margin:0; width:100%; height:100%; height:100dvh;
+      overflow:hidden; overscroll-behavior:none; touch-action:none;
+    }
+    body {
+      background:#f5f7ed; color:#103e48;
+      font:16px/1.6 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
+      user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+    }
+    #canvas { display:block; outline:none; width:100% !important; height:100% !important }
+    #loading {
+      position:fixed; inset:0; display:grid; place-items:center; text-align:center;
+      background:radial-gradient(ellipse at 52% 42%, #fffef6, #f5f7ed 52%, #d9eeea);
+      padding:env(safe-area-inset-top) env(safe-area-inset-right)
+              env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+    main { width:min(320px,84vw) }
+    svg { display:block; margin:auto; width:clamp(78px,21vh,164px) }
+    h1 { font-size:clamp(22px,6.5vw,32px); letter-spacing:.11em; margin:.55em 0 0; font-weight:650 }
+    p { margin:0 }
+    .caption { font-size:14px; color:#497177; letter-spacing:.26em; padding-left:.26em }
+    #meter, #error { margin-top:clamp(20px,6vh,56px) }
+    .row { display:flex; justify-content:space-between; font-size:13px; color:#35666a }
+    #percent { font-variant-numeric:tabular-nums; font-weight:600 }
+    .track { margin-top:9px; height:4px; background:#d4e5df; border-radius:4px; overflow:hidden }
+    #fill { height:100%; background:#14847e; transform-origin:left; transform:scaleX(0); transition:transform .2s }
+    #error { font-size:14px; text-wrap:pretty }
+    button { margin-top:16px; padding:10px 28px; background:#124e55; color:white; border:none; border-radius:99px; font:inherit; cursor:pointer }
+    button:hover { background:#186d6b }
+    @media (max-height:390px) {
+      svg { width:64px }
+      h1 { font-size:22px; margin-top:4px }
+      #meter, #error, button { margin-top:10px }
+    }
+    @media (max-height:260px) { svg, .caption { display:none } }
+  </style>
+  <noscript><style>#meter { display:none }</style></noscript>
+  $GODOT_HEAD_INCLUDE
+</head>
+<body>
+  <canvas id="canvas" tabindex="0" aria-label="临港 · 南汇新城三维互动沙盘"></canvas>
+  <div id="loading">
+    <main>
+      <svg viewBox="0 0 164 164" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <g fill="none" stroke="#288683">
+          <circle cx="82" cy="82" r="74" stroke-dasharray="2 5.75" opacity=".55"/>
+          <circle cx="82" cy="82" r="65" stroke-width="1.6"/>
+          <circle cx="82" cy="82" r="54" stroke="#83bdb0" stroke-width="7"/>
+          <circle cx="82" cy="82" r="43"/>
+          <path d="M82 17V147M17 82H147M36 36L128 128M36 128L128 36" stroke-width="1.5"/>
+          <path d="M56 18L108 146M18 56L146 108M18 108L146 56M56 146L108 18" opacity=".7"/>
+        </g>
+        <circle cx="82" cy="82" r="36" fill="#118387"/>
+        <path fill="#f7f9ef" d="M78 45q8 7 7 16l5 6 3-5-3-5 2-12ZM43 78h13v9H43ZM65 99l6-1 5-3 6 4-1 7-7 1Z"/>
+        <circle cx="82" cy="17" r="5.5" fill="#e08347" stroke="#fffef6" stroke-width="2"/>
+      </svg>
+      <h1>临港 · 南汇新城</h1>
+      <p class="caption">滴水湖畔 · 动态城市沙盘</p>
+      <div id="meter">
+        <div class="row"><span id="stage" role="status">正在加载沙盘</span><span id="percent">0%</span></div>
+        <div class="track"><div id="fill"></div></div>
+      </div>
+      <div id="error" role="alert" hidden>
+        <p id="notice"></p>
+        <button id="retry" type="button">刷新重试</button>
+      </div>
+      <noscript>请在浏览器中开启 JavaScript 后刷新页面。</noscript>
+    </main>
+  </div>
+  <script src="$GODOT_URL"></script>
+  <script>
+    const GODOT_CONFIG = $GODOT_CONFIG;
+    const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
+    (() => {
+      const byId = id => document.getElementById(id);
+      const canvas = byId('canvas');
+      for (const type of ['gesturestart', 'gesturechange', 'gestureend', 'contextmenu']) {
+        document.addEventListener(type, event => event.preventDefault(), { passive: false });
+      }
+      byId('retry').onclick = () => location.reload();
+      function fail(message) {
+        byId('meter').hidden = true;
+        byId('notice').textContent = message;
+        byId('error').hidden = false;
+      }
+      function progress(current, total) {
+        if (!(total > 0 && current > 0)) return;
+        const value = Math.min(100, Math.floor(current * 100 / total));
+        byId('percent').textContent = value + '%';
+        byId('fill').style.transform = 'scaleX(' + value / 100 + ')';
+        if (value === 100) byId('stage').textContent = '正在启动三维场景';
+      }
+      async function loadWasm(file, request) {
+        try {
+          const response = await request(file + '.gz');
+          if (!response.ok || !response.body) throw new Error('gzip unavailable');
+          // Fetch already decodes Content-Encoding. A static .gz needs explicit decoding.
+          const decoded = response.headers.get('content-encoding') === 'gzip'
+            ? response.body : response.body.pipeThrough(new DecompressionStream('gzip'));
+          const reader = decoded.getReader();
+          const first = await reader.read();
+          if (first.done || first.value[0] !== 0) throw new Error('Invalid WebAssembly stream');
+          const size = GODOT_CONFIG.fileSizes[file];
+          let bytes = first.value.length;
+          const stream = new ReadableStream({
+            start(controller) { controller.enqueue(first.value); },
+            async pull(controller) {
+              try {
+                const chunk = await reader.read();
+                if (chunk.done) {
+                  if (size && bytes !== size) throw new Error('Incomplete WebAssembly stream');
+                  controller.close();
+                  return;
+                }
+                bytes += chunk.value.length;
+                controller.enqueue(chunk.value);
+              } catch (error) {
+                // Bytes already passed to the streaming compiler cannot be replaced in place.
+                console.warn(error);
+                try {
+                  history.replaceState({ lingangRawOnce: true, previous: history.state }, '');
+                  location.reload();
+                } catch {
+                  fail('资源下载中断，请刷新后重试。');
+                }
+              }
+            },
+            cancel(reason) { return reader.cancel(reason); }
+          });
+          return new Response(stream, { headers: { 'Content-Type': 'application/wasm' } });
+        } catch {
+          return request(file);
+        }
+      }
+      function launch(engine) {
+        const options = { canvas, canvasResizePolicy: 2, onProgress: progress };
+        if (history.state && history.state.lingangRawOnce) {
+          history.replaceState(history.state.previous, '');
+          return engine.startGame(options);
+        }
+        if (typeof DecompressionStream !== 'function') return engine.startGame(options);
+        // Godot 4.7 starts its fetch synchronously. Only intercept the initial wasm request.
+        // Its preloader counts decoded bytes against the original export's fileSizes.
+        const original = window.fetch;
+        const file = GODOT_CONFIG.executable + '.wasm';
+        const pack = GODOT_CONFIG.executable + '.pck';
+        try {
+          window.fetch = (input, init) => input === file
+            ? loadWasm(file, original) : original(input === pack ? pack + '?v=' + GODOT_CONFIG.fileSizes[pack] : input, init);
+          return engine.startGame(options);
+        } finally {
+          window.fetch = original;
+        }
+      }
+      async function start() {
+        if (typeof Engine === 'undefined') return fail('加载引擎失败，请检查网络后重试。');
+        const missing = Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED });
+        if (missing.some(item => item.includes('WebGL'))) {
+          return fail('当前浏览器无法使用 WebGL 2。请开启硬件加速，或换用支持 WebGL 2 的浏览器。');
+        }
+        if (missing.some(item => item.includes('Secure Context'))) {
+          return fail('请通过 HTTPS 安全链接打开沙盘。');
+        }
+        if (missing.length || typeof WebAssembly === 'undefined') {
+          return fail('浏览器缺少运行三维沙盘所需的功能，请更新浏览器后重试。');
+        }
+        const engine = new Engine(GODOT_CONFIG);
+        await launch(engine);
+        progress(1, 1);
+        requestAnimationFrame(() => requestAnimationFrame(() => byId('loading').remove()));
+      }
+      start().catch(error => {
+        console.error(error);
+        fail('沙盘加载失败，请检查网络连接后重试。');
+      });
+    })();
+  </script>
+</body>
+</html>
+

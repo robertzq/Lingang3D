@@ -1,0 +1,12 @@
+brotli==1.2.1
+certifi==2026.11.20
+charset-normalizer==3.5.3
+fonttools==4.69.1
+idna==3.22
+mapbox_earcut==2.1.0
+numpy==2.6.0
+osmium==4.4.0
+pillow==13.0.0
+requests==2.34.2
+shapely==2.2.0
+urllib3==2.8.1
